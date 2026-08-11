@@ -1,0 +1,23 @@
+[
+  {
+    "question": "What is supervised learning?",
+    "expected_keywords": ["labeled", "labelled", "supervised"]
+  },
+  {
+    "question": "What is deep learning?",
+    "expected_keywords": ["deep learning", "neural", "brain"]
+  },
+  {
+    "question": "How is AI used in cybersecurity?",
+    "expected_keywords": ["cybersecurity", "fraud", "bank", "credit card"]
+  },
+  {
+    "question": "What is the difference between AI and traditional robotics?",
+    "expected_keywords": ["robotics", "traditional"]
+  },
+  {
+    "question": "What is natural language processing?",
+    "expected_keywords": [],
+    "should_refuse": true
+  }
+]
