@@ -142,6 +142,7 @@ def ingest_files(uploaded_files):
     )
     ids = retrieval.chunk_ids(chunks)  # sha256 of content -> re-ingesting same
     vectorstore.add_documents(documents=chunks, ids=ids)  # text upserts, no dupes
+    retrieval.invalidate_bm25_cache()  # corpus changed, force BM25 rebuild on next query
     return len(docs), len(chunks)
 
 
@@ -164,6 +165,7 @@ with st.sidebar:
     if st.button("Clear vector store", use_container_width=True):
         if os.path.exists(config.CHROMA_DIR):
             shutil.rmtree(config.CHROMA_DIR)
+        retrieval.invalidate_bm25_cache()
         st.cache_resource.clear()
         st.success("Chroma DB wiped.")
 

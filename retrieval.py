@@ -19,6 +19,7 @@ from sentence_transformers import CrossEncoder
 import config
 
 _reranker = None
+_bm25_cache = {"retriever": None, "doc_count": None}  # cache BM25 index between queries
 
 
 def get_reranker():
@@ -26,6 +27,13 @@ def get_reranker():
     if _reranker is None:
         _reranker = CrossEncoder(config.RERANK_MODEL)
     return _reranker
+
+
+def invalidate_bm25_cache():
+    """Call this after ingesting new documents so the next query rebuilds the
+    BM25 index against the updated corpus, instead of reusing a stale one."""
+    _bm25_cache["retriever"] = None
+    _bm25_cache["doc_count"] = None
 
 
 def hash_content(text: str) -> str:
@@ -50,20 +58,28 @@ def load_all_documents(vectorstore) -> list[Document]:
 
 def build_hybrid_retriever(vectorstore):
     """Combines keyword search (BM25) with semantic search (vector) so exact
-    terms and paraphrased meaning both get a fair shot at surfacing chunks."""
-    all_docs = load_all_documents(vectorstore)
-    if not all_docs:
-        return None
+    terms and paraphrased meaning both get a fair shot at surfacing chunks.
 
-    bm25_retriever = BM25Retriever.from_documents(all_docs)
-    bm25_retriever.k = config.CANDIDATE_K
+    BM25 index is cached and only rebuilt when the document count changes
+    (i.e. after ingestion) — previously this rebuilt from scratch on every
+    single query, which was the biggest source of latency in hybrid mode."""
+    current_count = vectorstore._collection.count()  # cheap check, no data pulled
+
+    if _bm25_cache["retriever"] is None or _bm25_cache["doc_count"] != current_count:
+        all_docs = load_all_documents(vectorstore)
+        if not all_docs:
+            return None
+        bm25_retriever = BM25Retriever.from_documents(all_docs)
+        bm25_retriever.k = config.CANDIDATE_K
+        _bm25_cache["retriever"] = bm25_retriever
+        _bm25_cache["doc_count"] = current_count
 
     vector_retriever = vectorstore.as_retriever(
         search_kwargs={"k": config.CANDIDATE_K}
     )
 
     return EnsembleRetriever(
-        retrievers=[bm25_retriever, vector_retriever],
+        retrievers=[_bm25_cache["retriever"], vector_retriever],
         weights=[config.BM25_WEIGHT, config.VECTOR_WEIGHT],
     )
 

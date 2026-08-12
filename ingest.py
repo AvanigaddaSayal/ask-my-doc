@@ -60,6 +60,7 @@ def build_vectorstore(chunks):
     )
     ids = retrieval.chunk_ids(chunks)  # sha256(content) -> re-running ingest.py
     vectorstore.add_documents(documents=chunks, ids=ids)  # upserts, no dupes
+    retrieval.invalidate_bm25_cache()  # corpus changed, force BM25 rebuild on next query
     print(f"[ingest] stored {len(chunks)} chunks in Chroma at {config.CHROMA_DIR}")
     return vectorstore
 
