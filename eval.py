@@ -110,7 +110,13 @@ def main():
     vectorstore = load_vectorstore()
     eval_set = load_eval_set()
 
-    print(f"Running eval on {len(eval_set)} questions...")
+    print("Warming up models (loading embeddings + cross-encoder into memory)...")
+    retrieval.get_reranker()  # force the cross-encoder to load now, not mid-eval
+    warmup_docs = vector_only_retrieve(vectorstore, eval_set[0]["question"])
+    if warmup_docs:
+        retrieval.rerank(eval_set[0]["question"], warmup_docs)  # warm up cross-encoder inference too
+
+    print(f"\nRunning eval on {len(eval_set)} questions...")
 
     vector_only = run_eval(vectorstore, eval_set, mode="vector")
     hybrid = run_eval(vectorstore, eval_set, mode="hybrid")
